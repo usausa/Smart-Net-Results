@@ -169,13 +169,11 @@ var message = await client.GetUserAsync(id)              // ValueTask<Result<Use
 
 | Method | Continuation shape |
 |---|---|
-| `MapAsync` | synchronous (`Func<T, TResult>`, with a state overload) |
+| `MapAsync` | synchronous / asynchronous (`ValueTask` or `Task`), with a state overload |
 | `BindAsync` | synchronous (`Result<K>`) / asynchronous (`ValueTask<Result<K>>`) |
 | `EnsureAsync` / `MapErrorAsync` | synchronous |
-| `MatchAsync` | synchronous (fold) |
+| `MatchAsync` | synchronous / asynchronous (`ValueTask` or `Task`) |
 | `IfSuccessAsync` / `IfFailureAsync` | asynchronous (`ValueTask` side effect) |
-
-> Only `Bind` offers both a synchronous and a `ValueTask` continuation under the same name (they are distinguished by whether the continuation returns `Result<K>` or `ValueTask<Result<K>>`). `Map` / `Match` provide only the synchronous continuation; express a mid-chain async transform with `BindAsync(async x => Result.Success(await f(x)))`.
 
 ### Combinators
 

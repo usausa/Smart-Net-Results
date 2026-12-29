@@ -1,5 +1,7 @@
 namespace Smart.Results;
 
+using System.Runtime.CompilerServices;
+
 public static partial class ResultExtensions
 {
     //--------------------------------------------------------------------------------
@@ -12,10 +14,36 @@ public static partial class ResultExtensions
         return result.Map(func);
     }
 
+    [OverloadResolutionPriority(1)]
+    public static async ValueTask<Result<TResult>> MapAsync<T, TResult>(this ValueTask<Result<T>> source, Func<T, ValueTask<TResult>> func)
+    {
+        var result = await source.ConfigureAwait(false);
+        return await result.MapAsync(func).ConfigureAwait(false);
+    }
+
+    public static async ValueTask<Result<TResult>> MapAsync<T, TResult>(this ValueTask<Result<T>> source, Func<T, Task<TResult>> func)
+    {
+        var result = await source.ConfigureAwait(false);
+        return result.IsSuccess ? Result.Success(await func(result.Value).ConfigureAwait(false)) : Result.Failure<TResult>(result.Error);
+    }
+
     public static async ValueTask<Result<TResult>> MapAsync<T, TState, TResult>(this ValueTask<Result<T>> source, TState state, Func<T, TState, TResult> func)
     {
         var result = await source.ConfigureAwait(false);
         return result.Map(state, func);
+    }
+
+    [OverloadResolutionPriority(1)]
+    public static async ValueTask<Result<TResult>> MapAsync<T, TState, TResult>(this ValueTask<Result<T>> source, TState state, Func<T, TState, ValueTask<TResult>> func)
+    {
+        var result = await source.ConfigureAwait(false);
+        return result.IsSuccess ? Result.Success(await func(result.Value, state).ConfigureAwait(false)) : Result.Failure<TResult>(result.Error);
+    }
+
+    public static async ValueTask<Result<TResult>> MapAsync<T, TState, TResult>(this ValueTask<Result<T>> source, TState state, Func<T, TState, Task<TResult>> func)
+    {
+        var result = await source.ConfigureAwait(false);
+        return result.IsSuccess ? Result.Success(await func(result.Value, state).ConfigureAwait(false)) : Result.Failure<TResult>(result.Error);
     }
 
     //--------------------------------------------------------------------------------
@@ -74,6 +102,19 @@ public static partial class ResultExtensions
     {
         var result = await source.ConfigureAwait(false);
         return result.Match(onSuccess, onFailure);
+    }
+
+    [OverloadResolutionPriority(1)]
+    public static async ValueTask<TResult> MatchAsync<T, TResult>(this ValueTask<Result<T>> source, Func<T, ValueTask<TResult>> onSuccess, Func<Error, ValueTask<TResult>> onFailure)
+    {
+        var result = await source.ConfigureAwait(false);
+        return await result.MatchAsync(onSuccess, onFailure).ConfigureAwait(false);
+    }
+
+    public static async ValueTask<TResult> MatchAsync<T, TResult>(this ValueTask<Result<T>> source, Func<T, Task<TResult>> onSuccess, Func<Error, Task<TResult>> onFailure)
+    {
+        var result = await source.ConfigureAwait(false);
+        return await result.Match(onSuccess, onFailure).ConfigureAwait(false);
     }
 
     //--------------------------------------------------------------------------------
@@ -138,6 +179,19 @@ public static partial class ResultExtensions
     {
         var result = await source.ConfigureAwait(false);
         return result.Match(onSuccess, onFailure);
+    }
+
+    [OverloadResolutionPriority(1)]
+    public static async ValueTask<TResult> MatchAsync<TResult>(this ValueTask<Result> source, Func<ValueTask<TResult>> onSuccess, Func<Error, ValueTask<TResult>> onFailure)
+    {
+        var result = await source.ConfigureAwait(false);
+        return await result.MatchAsync(onSuccess, onFailure).ConfigureAwait(false);
+    }
+
+    public static async ValueTask<TResult> MatchAsync<TResult>(this ValueTask<Result> source, Func<Task<TResult>> onSuccess, Func<Error, Task<TResult>> onFailure)
+    {
+        var result = await source.ConfigureAwait(false);
+        return await result.Match(onSuccess, onFailure).ConfigureAwait(false);
     }
 
     //--------------------------------------------------------------------------------

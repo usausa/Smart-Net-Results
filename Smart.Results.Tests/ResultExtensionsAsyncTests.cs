@@ -10,6 +10,30 @@ public sealed class ResultExtensionsAsyncTests
 
     private static ValueTask<Result> FailureSourceUnit(Error error) => new(Result.Failure(error));
 
+    private static async ValueTask<string> FormatValueTaskAsync(int value)
+    {
+        await Task.Yield();
+        return $"ok: {value}";
+    }
+
+    private static async Task<string> FormatTaskAsync(int value)
+    {
+        await Task.Yield();
+        return $"ok: {value}";
+    }
+
+    private static async ValueTask<string> FormatErrorValueTaskAsync(Error error)
+    {
+        await Task.Yield();
+        return $"ng: {error.Message}";
+    }
+
+    private static async Task<string> FormatErrorTaskAsync(Error error)
+    {
+        await Task.Yield();
+        return $"ng: {error.Message}";
+    }
+
     //--------------------------------------------------------------------------------
     // Map
     //--------------------------------------------------------------------------------
@@ -45,6 +69,65 @@ public sealed class ResultExtensionsAsyncTests
 
         // Assert
         Assert.Same(error, result.Error);
+    }
+
+    [Fact]
+    public async Task MapAsyncAwaitsContinuationWhenSuccess()
+    {
+        // Act
+        Result<string>[] results =
+        [
+            await SuccessSource(2).MapAsync(static async x =>
+            {
+                await Task.Yield();
+                return $"ok: {x}";
+            }).ConfigureAwait(true),
+            await SuccessSource(2).MapAsync(FormatValueTaskAsync).ConfigureAwait(true),
+            await SuccessSource(2).MapAsync(static x => FormatValueTaskAsync(x)).ConfigureAwait(true),
+            await SuccessSource(2).MapAsync(FormatTaskAsync).ConfigureAwait(true),
+            await SuccessSource(2).MapAsync(static x => FormatTaskAsync(x)).ConfigureAwait(true)
+        ];
+
+        // Assert
+        Assert.All(results, static x => Assert.Equal("ok: 2", x.Value));
+    }
+
+    [Fact]
+    public async Task MapAsyncWithStateAwaitsContinuationWhenSuccess()
+    {
+        // Act
+        Result<string>[] results =
+        [
+            await SuccessSource(2).MapAsync(10, static async (x, state) =>
+            {
+                await Task.Yield();
+                return $"ok: {x * state}";
+            }).ConfigureAwait(true),
+            await SuccessSource(2).MapAsync(10, static (x, state) => FormatValueTaskAsync(x * state)).ConfigureAwait(true),
+            await SuccessSource(2).MapAsync(10, static (x, state) => FormatTaskAsync(x * state)).ConfigureAwait(true)
+        ];
+
+        // Assert
+        Assert.All(results, static x => Assert.Equal("ok: 20", x.Value));
+    }
+
+    [Fact]
+    public async Task MapAsyncSkipsAsyncContinuationWhenFailure()
+    {
+        // Arrange
+        var error = new Error("test");
+
+        // Act
+        Result<string>[] results =
+        [
+            await FailureSource(error).MapAsync(FormatValueTaskAsync).ConfigureAwait(true),
+            await FailureSource(error).MapAsync(FormatTaskAsync).ConfigureAwait(true),
+            await FailureSource(error).MapAsync(10, static (x, state) => FormatValueTaskAsync(x * state)).ConfigureAwait(true),
+            await FailureSource(error).MapAsync(10, static (x, state) => FormatTaskAsync(x * state)).ConfigureAwait(true)
+        ];
+
+        // Assert
+        Assert.All(results, x => Assert.Same(error, x.Error));
     }
 
     //--------------------------------------------------------------------------------
@@ -153,6 +236,31 @@ public sealed class ResultExtensionsAsyncTests
         // Assert
         Assert.Equal("ok: 123", onSuccess);
         Assert.Equal("ng: test", onFailure);
+    }
+
+    [Fact]
+    public async Task MatchAsyncAwaitsSelectedBranch()
+    {
+        // Arrange
+        var error = new Error("test");
+
+        // Act
+        string[] onSuccess =
+        [
+            await SuccessSource(123).MatchAsync(static async x => await FormatTaskAsync(x).ConfigureAwait(false), static async e => await FormatErrorTaskAsync(e).ConfigureAwait(false)).ConfigureAwait(true),
+            await SuccessSource(123).MatchAsync(FormatValueTaskAsync, FormatErrorValueTaskAsync).ConfigureAwait(true),
+            await SuccessSource(123).MatchAsync(FormatTaskAsync, FormatErrorTaskAsync).ConfigureAwait(true)
+        ];
+        string[] onFailure =
+        [
+            await FailureSource(error).MatchAsync(static async x => await FormatTaskAsync(x).ConfigureAwait(false), static async e => await FormatErrorTaskAsync(e).ConfigureAwait(false)).ConfigureAwait(true),
+            await FailureSource(error).MatchAsync(FormatValueTaskAsync, FormatErrorValueTaskAsync).ConfigureAwait(true),
+            await FailureSource(error).MatchAsync(FormatTaskAsync, FormatErrorTaskAsync).ConfigureAwait(true)
+        ];
+
+        // Assert
+        Assert.All(onSuccess, static x => Assert.Equal("ok: 123", x));
+        Assert.All(onFailure, static x => Assert.Equal("ng: test", x));
     }
 
     //--------------------------------------------------------------------------------
@@ -371,6 +479,31 @@ public sealed class ResultExtensionsAsyncTests
 
         // Assert
         Assert.Equal("ng: test", message);
+    }
+
+    [Fact]
+    public async Task MatchAsyncFromUnitAwaitsSelectedBranch()
+    {
+        // Arrange
+        var error = new Error("test");
+
+        // Act
+        string[] onSuccess =
+        [
+            await SuccessSourceUnit().MatchAsync(static async () => await FormatTaskAsync(1).ConfigureAwait(false), static async e => await FormatErrorTaskAsync(e).ConfigureAwait(false)).ConfigureAwait(true),
+            await SuccessSourceUnit().MatchAsync(static () => FormatValueTaskAsync(1), FormatErrorValueTaskAsync).ConfigureAwait(true),
+            await SuccessSourceUnit().MatchAsync(static () => FormatTaskAsync(1), FormatErrorTaskAsync).ConfigureAwait(true)
+        ];
+        string[] onFailure =
+        [
+            await FailureSourceUnit(error).MatchAsync(static async () => await FormatTaskAsync(1).ConfigureAwait(false), static async e => await FormatErrorTaskAsync(e).ConfigureAwait(false)).ConfigureAwait(true),
+            await FailureSourceUnit(error).MatchAsync(static () => FormatValueTaskAsync(1), FormatErrorValueTaskAsync).ConfigureAwait(true),
+            await FailureSourceUnit(error).MatchAsync(static () => FormatTaskAsync(1), FormatErrorTaskAsync).ConfigureAwait(true)
+        ];
+
+        // Assert
+        Assert.All(onSuccess, static x => Assert.Equal("ok: 1", x));
+        Assert.All(onFailure, static x => Assert.Equal("ng: test", x));
     }
 
     [Fact]

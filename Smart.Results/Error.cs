@@ -5,7 +5,7 @@ public record Error(string Message)
 {
     internal static readonly Error Default = new("Error.");
 
-    public override string ToString() => Message;
+    public sealed override string ToString() => Message;
 
 #pragma warning disable CA2225
     public static implicit operator Error(string message) => new(message);
@@ -25,5 +25,21 @@ public sealed record AggregateError : Error
         : base(errors.Count > 0 ? errors[0].Message : Default.Message)
     {
         Errors = [.. errors];
+    }
+
+    public bool Equals(AggregateError? other) =>
+        ReferenceEquals(this, other) || ((other is not null) && base.Equals(other) && Errors.SequenceEqual(other.Errors));
+
+    public override int GetHashCode()
+    {
+        var hash = default(HashCode);
+        hash.Add(base.GetHashCode());
+        // ReSharper disable once ForCanBeConvertedToForeach
+        for (var i = 0; i < Errors.Count; i++)
+        {
+            hash.Add(Errors[i]);
+        }
+
+        return hash.ToHashCode();
     }
 }
